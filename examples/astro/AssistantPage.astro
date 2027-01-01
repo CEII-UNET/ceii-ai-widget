@@ -1,0 +1,27 @@
+---
+const endpoint =
+  import.meta.env.PUBLIC_CEII_AI_ENDPOINT ?? 'https://tu-minibackend.ejemplo.com/ask';
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asistente CEII-UNET - Astro</title>
+  </head>
+  <body>
+    <main style="max-width: 720px; margin: 2rem auto; padding: 0 1rem;">
+      <h1>Portal CEII-UNET</h1>
+      <ceii-ai-widget
+        endpoint={endpoint}
+        title="Asistente CEII-UNET"
+        placeholder="Consulta el Vault académico..."
+        theme="auto"
+      ></ceii-ai-widget>
+    </main>
+
+    <script>
+      import 'ceii-ai-widget/widget';
+    </script>
+  </body>
+</html>
