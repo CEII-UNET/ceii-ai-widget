@@ -1,0 +1,15 @@
+schema: spec-driven
+
+context: |
+  Proyecto: ceii-ai-widget (Organización CEII-UNET)
+  Propósito: Componente UI y SDK cliente agnóstico de framework para conectar aplicaciones web con un minibackend externo de IA (Vault UNET + OpenRouter).
+  Regla clave: El backend NO va dentro de este componente; se conecta por URL/configuración externa tras descargarlo.
+  Idioma: Español para documentación, UI y especificaciones.
+  Stack objetivo: TypeScript, Web Components (Custom Elements), build ligero (ESM/UMD) compatible con React, Next.js, Astro, Vue y HTML plano.
+  Convenciones Git: Nunca trabajar directo sobre main después del setup inicial; usar ramas feature/*, docs/*, fix/* y PRs.
+
+rules:
+  proposal:
+    - Incluir siempre sección de "No-objetivos" dejando claro que el minibackend es externo.
+  tasks:
+    - Mantener tareas atómicas alineadas con el proyecto Graphics CEII.

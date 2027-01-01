@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2027-01-01
+goal: Crear componente plantilla de IA agnóstico de framework conectable a un
+  minibackend externo (Vault UNET + OpenRouter)
