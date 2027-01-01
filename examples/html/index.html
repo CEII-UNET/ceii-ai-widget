@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ejemplo HTML Plano - ceii-ai-widget</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 16px;
+        background: #f8fafc;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Asistente CEII-UNET (HTML Plano)</h1>
+    <p>
+      Conecta el componente apuntando el atributo <code>endpoint</code> a la URL de tu
+      minibackend externo.
+    </p>
+
+    <ceii-ai-widget
+      endpoint="https://tu-minibackend.ejemplo.com/ask"
+      title="Asistente Académico CEII-UNET"
+      subtitle="Consulta el Vault y pensum"
+      bubble-label="Asistente IA"
+      placeholder="¿Qué contenido veo en Matemática 1?"
+      accent-color="#0f766e"
+      theme="auto"
+    ></ceii-ai-widget>
+
+    <script type="module">
+      import '../../dist/widget.js';
+    </script>
+  </body>
+</html>
