@@ -40,7 +40,13 @@ function parseSources(raw: unknown): SourceRef[] | undefined {
   for (const item of raw) {
     if (!isRecord(item)) continue;
     const title = typeof item.title === 'string' ? item.title.trim() : '';
-    const path = typeof item.path === 'string' ? item.path.trim() : '';
+    const rawPath =
+      typeof item.path === 'string'
+        ? item.path
+        : typeof item.rel_path === 'string'
+          ? item.rel_path
+          : '';
+    const path = rawPath.trim();
     const url = typeof item.url === 'string' ? item.url.trim() : undefined;
     if (title || path) {
       parsed.push({
@@ -150,7 +156,9 @@ export class CeiiAiClient {
           const errBody = (await response.json()) as unknown;
           if (isRecord(errBody)) {
             if (typeof errBody.error === 'string') details = errBody.error;
-            else if (typeof errBody.message === 'string') details = errBody.message;
+            else if (isRecord(errBody.error) && typeof errBody.error.message === 'string') {
+              details = errBody.error.message;
+            } else if (typeof errBody.message === 'string') details = errBody.message;
           }
         } catch {
           // Ignorar si el cuerpo de error no es JSON válido.
