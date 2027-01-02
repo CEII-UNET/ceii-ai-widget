@@ -24,6 +24,7 @@ Contrato HTTP/JSON entre el componente frontend `<ceii-ai-widget>` y cualquier m
   - `error.message`: mensaje descriptivo en español apto para mostrarse al usuario en `<ceii-ai-widget>`.
 
 ## Requisito 4: CORS, Autenticación y Seguridad
-- El minibackend DEBE responder cabeceras CORS (`Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers`) restringidas a la lista `ALLOWED_ORIGINS` configurada por entorno.
+- El minibackend DEBE validar el header `Origin` entrante contra la lista `ALLOWED_ORIGINS` configurada por entorno y devolver `Access-Control-Allow-Origin` únicamente para orígenes permitidos.
+- El minibackend DEBE responder `Access-Control-Allow-Methods` (`POST, GET, OPTIONS`) y `Access-Control-Allow-Headers` (`Content-Type, Authorization, X-API-Key`) para soportar peticiones *preflight* (`OPTIONS`).
 - El contrato DEBE permitir el header opcional `Authorization: Bearer <token>` (o `X-API-Key`) cuando el despliegue requiera proteger el acceso a OpenRouter.
 - El componente frontend DEBE poder cancelar peticiones en curso mediante `AbortController` ante timeouts (recomendado `20s`–`30s`).

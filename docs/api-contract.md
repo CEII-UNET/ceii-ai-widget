@@ -25,6 +25,7 @@ Envía una consulta en lenguaje natural sobre las materias o el pensum y recibe 
 ### Headers
 - `Content-Type: application/json`
 - `Authorization: Bearer <token>` *(opcional, si el backend habilita protección)*
+- `X-API-Key: <token>` *(opcional, alternativa a `Authorization`)*
 
 ### Request Body
 ```json
@@ -81,6 +82,7 @@ Todas las respuestas de error deben seguir este formato:
 | :--- | :--- | :--- |
 | `400` / `422` | `INVALID_REQUEST` | `question` vacío, demasiado largo o JSON inválido. |
 | `401` / `403` | `UNAUTHORIZED` | Token o `X-API-Key` faltante o inválido. |
+| `404` | `NOT_FOUND` | Recurso o endpoint no encontrado. |
 | `429` | `RATE_LIMIT` | Límite de peticiones por minuto alcanzado. |
 | `502` | `UPSTREAM_ERROR` | Error o timeout al consultar OpenRouter. |
 | `500` | `INTERNAL_ERROR` | Error inesperado del minibackend. |
@@ -89,7 +91,11 @@ Todas las respuestas de error deben seguir este formato:
 
 ## 4. CORS y Prueba rápida con `curl`
 
-El backend debe permitir `POST`, `GET` y `OPTIONS` para los orígenes configurados en `ALLOWED_ORIGINS`.
+El backend debe validar el `Origin` entrante contra `ALLOWED_ORIGINS` y responder las tres cabeceras CORS necesarias para *preflight* (`OPTIONS`):
+
+- `Access-Control-Allow-Origin`: origen permitido según `ALLOWED_ORIGINS`
+- `Access-Control-Allow-Methods`: `POST, GET, OPTIONS`
+- `Access-Control-Allow-Headers`: `Content-Type, Authorization, X-API-Key`
 
 ```bash
 curl -X POST http://localhost:8000/ask \
