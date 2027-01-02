@@ -143,4 +143,43 @@ describe('CeiiAiClient', () => {
       code: 'INVALID_RESPONSE',
     });
   });
+
+  it('parses rel_path sources and nested ApiErrorResponse error.message', async () => {
+    const okMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          answer: 'Temario listo.',
+          sources: [{ title: 'Matemática I', rel_path: 'Semestre I/Matemática I/Matemática I.md' }],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const okClient = new CeiiAiClient({
+      endpoint: 'https://api.ceii.test/ask',
+      fetchImpl: okMock as unknown as typeof fetch,
+    });
+    const res = await okClient.ask({ question: 'mate 1' });
+    expect(res.sources).toEqual([
+      { title: 'Matemática I', path: 'Semestre I/Matemática I/Matemática I.md' },
+    ]);
+
+    const errMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: 'RATE_LIMIT', message: 'Demasiadas consultas seguidas.' },
+        }),
+        { status: 429 }
+      )
+    );
+    const errClient = new CeiiAiClient({
+      endpoint: 'https://api.ceii.test/ask',
+      fetchImpl: errMock as unknown as typeof fetch,
+    });
+    await expect(errClient.ask({ question: 'mate 1' })).rejects.toMatchObject({
+      code: 'HTTP_ERROR',
+      status: 429,
+      details: 'Demasiadas consultas seguidas.',
+    });
+  });
 });
