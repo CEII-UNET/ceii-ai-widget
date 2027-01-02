@@ -1,0 +1,40 @@
+{
+  "name": "@ceii-unet/ai-widget",
+  "version": "0.1.0",
+  "description": "Framework-agnostic AI assistant Web Component and HTTP client for CEII-UNET projects",
+  "type": "module",
+  "main": "./dist/ceii-ai-widget.js",
+  "module": "./dist/ceii-ai-widget.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/ceii-ai-widget.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "web-component",
+    "ceii",
+    "unet",
+    "ai-widget",
+    "custom-element"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}
