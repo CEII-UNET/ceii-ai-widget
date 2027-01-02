@@ -2,6 +2,8 @@ export { CeiiAiClient, CeiiAiClientError, createCeiiAiClient } from './client';
 export { escapeHtml, renderSafeMarkdown, sanitizeUrl } from './sanitize';
 export { CeiiAiWidget, registerCeiiAiWidget } from './widget';
 export type {
+  ApiErrorCode,
+  ApiErrorResponse,
   AskOptions,
   AskRequest,
   AskResponse,
@@ -10,6 +12,7 @@ export type {
   CeiiWidgetConfig,
   ChatMessage,
   ChatRole,
+  HealthResponse,
   HistoryItem,
   SourceRef,
   WidgetMode,

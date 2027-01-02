@@ -88,3 +88,24 @@ export type CeiiAiErrorCode =
   | 'ABORTED'
   | 'HTTP_ERROR'
   | 'INVALID_RESPONSE';
+
+export interface HealthResponse {
+  status: 'ok';
+  vault_notes?: number;
+}
+
+export type ApiErrorCode =
+  | 'INVALID_REQUEST'
+  | 'UNAUTHORIZED'
+  | 'NOT_FOUND'
+  | 'RATE_LIMIT'
+  | 'UPSTREAM_ERROR'
+  | 'INTERNAL_ERROR'
+  | (string & {});
+
+export interface ApiErrorResponse {
+  error: {
+    code: ApiErrorCode;
+    message: string;
+  };
+}
