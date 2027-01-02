@@ -1,55 +1,35 @@
-import { describe, expect, it } from "vitest";
-import {
-  escapeHtml,
-  renderSafeMarkdown,
-  sanitizeSourcePath,
-  sanitizeUrl
-} from "../src/sanitize.js";
+import { describe, expect, it } from 'vitest';
+import { escapeHtml, renderSafeMarkdown, sanitizeUrl } from '../src/sanitize';
 
-describe("sanitize helpers", () => {
-  it("escapes HTML special characters", () => {
-    expect(escapeHtml(`<script>alert("xss")</script>`)).toBe(
-      "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"
+describe('sanitize helpers', () => {
+  it('escapes HTML special characters', () => {
+    expect(escapeHtml(`<script>alert("xss")</script> & 'test'`)).toBe(
+      '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; &#39;test&#39;'
     );
   });
 
-  it("allows safe URLs and blocks javascript/data schemes", () => {
-    expect(sanitizeUrl("https://unet.edu.ve/pensum")).toBe(
-      "https://unet.edu.ve/pensum"
-    );
-    expect(sanitizeUrl("/docs/guia")).toBe("/docs/guia");
-    expect(sanitizeUrl("javascript:alert(1)")).toBeNull();
-    expect(sanitizeUrl("  java\tscript:alert(1)")).toBeNull();
-    expect(sanitizeUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+  it('allows http, https and relative paths in sanitizeUrl, blocking javascript:', () => {
+    expect(sanitizeUrl('https://ceii.unet.edu.ve/docs')).toBe('https://ceii.unet.edu.ve/docs');
+    expect(sanitizeUrl('/pensum/mat1')).toBe('/pensum/mat1');
+    expect(sanitizeUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeUrl('  java\nscript:alert(1)')).toBeNull();
+    expect(sanitizeUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
   });
 
-  it("strips path traversal segments from source paths", () => {
-    expect(sanitizeSourcePath("../../etc/passwd")).toBe("etc/passwd");
-    expect(sanitizeSourcePath("Semestre I/Matemática I/<img src=x>.md")).toBe(
-      "Semestre I/Matemática I/&lt;img src=x&gt;.md"
-    );
-  });
-
-  it("renders safe Markdown while neutralizing XSS payloads", () => {
+  it('renders basic markdown safely without executing raw HTML or dangerous links', () => {
     const md = [
-      "**Matemática I** (`0826101T`):",
-      "1. Límites",
-      "2. Derivadas",
-      "",
-      `<img src=x onerror="alert(1)">`,
-      `[Click](javascript:alert(1))`,
-      `[UNET](https://unet.edu.ve)`
-    ].join("\n");
+      '### Tema principal',
+      'Texto con **negrita** y <img src=x onerror=alert(1)>.',
+      '- [Link seguro](https://unet.edu.ve)',
+      '- [Link malicioso](javascript:alert(1))',
+    ].join('\n');
 
     const html = renderSafeMarkdown(md);
-    expect(html).toContain("<strong>Matemática I</strong>");
-    expect(html).toContain("<code>0826101T</code>");
-    expect(html).toContain("<ol><li>Límites</li><li>Derivadas</li></ol>");
-    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
-    expect(html).not.toContain("<img");
-    expect(html).not.toContain("javascript:");
-    expect(html).toContain(
-      `<a href="https://unet.edu.ve" target="_blank" rel="noopener noreferrer">UNET</a>`
-    );
+    expect(html).toContain('<h5>Tema principal</h5>');
+    expect(html).toContain('<strong>negrita</strong>');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('href="https://unet.edu.ve/"');
+    expect(html).not.toContain('javascript:');
   });
 });

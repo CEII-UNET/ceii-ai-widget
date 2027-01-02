@@ -1,156 +1,144 @@
 const HTML_ESCAPE_MAP: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;"
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
 };
 
-/** Escapes HTML special characters to prevent XSS injection. */
+/**
+ * Escapa caracteres HTML peligrosos para prevenir inyección XSS.
+ */
 export function escapeHtml(input: string): string {
-  return input.replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch] ?? ch);
+  return input.replace(/[&<>"']/g, (char) => HTML_ESCAPE_MAP[char] ?? char);
 }
 
 /**
- * Validates that a URL uses a safe protocol (http, https, mailto) or a safe relative path.
- * Returns null for dangerous schemes like javascript:, data:, or vbscript:.
+ * Valida y normaliza una URL para asegurar que solo use protocolos seguros (`http:`, `https:`)
+ * o rutas relativas sin esquemas ejecutables (`javascript:`, `data:`, `vbscript:`).
  */
 export function sanitizeUrl(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
 
-  // Reject control characters and whitespace-obfuscated schemes
-  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
-  if (
-    normalized.startsWith("javascript:") ||
-    normalized.startsWith("data:") ||
-    normalized.startsWith("vbscript:")
-  ) {
+  // Rechaza caracteres de control o espacios que intenten evadir validación de esquema.
+  const normalized = trimmed.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+  if (!normalized) return null;
+
+  if (normalized.startsWith('/') || normalized.startsWith('./') || normalized.startsWith('../')) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
     return null;
   }
-
-  if (
-    normalized.startsWith("http://") ||
-    normalized.startsWith("https://") ||
-    normalized.startsWith("mailto:") ||
-    trimmed.startsWith("/") ||
-    trimmed.startsWith("./") ||
-    trimmed.startsWith("#")
-  ) {
-    return escapeHtml(trimmed);
-  }
-
-  return null;
 }
 
-/**
- * Sanitizes a Vault-relative source path for safe display (strips traversal segments).
- */
-export function sanitizeSourcePath(rawPath: string): string {
-  const cleaned = rawPath
-    .replace(/\\/g, "/")
-    .split("/")
-    .filter((segment) => segment.length > 0 && segment !== "." && segment !== "..")
-    .join("/");
-  return escapeHtml(cleaned);
-}
+function formatInlineMarkdown(escapedLine: string): string {
+  // Código en línea (`...`)
+  let out = escapedLine.replace(/`([^`]+)`/g, '<code>$1</code>');
 
-/**
- * Renders basic Markdown into XSS-safe HTML.
- * Escapes all raw HTML first, then applies safe formatting rules.
- */
-export function renderSafeMarkdown(markdown: string): string {
-  const codeBlocks: string[] = [];
-  const inlineCodes: string[] = [];
-
-  // 1. Extract fenced code blocks before escaping/formatting
-  let text = markdown.replace(/```[\w-]*\n?([\s\S]*?)```/g, (_match, code: string) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(`<pre><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`);
-    return `\u0000CODEBLOCK_${idx}\u0000`;
-  });
-
-  // 2. Extract inline code
-  text = text.replace(/`([^`\n]+)`/g, (_match, code: string) => {
-    const idx = inlineCodes.length;
-    inlineCodes.push(`<code>${escapeHtml(code)}</code>`);
-    return `\u0000INLINECODE_${idx}\u0000`;
-  });
-
-  // 3. Escape all remaining HTML
-  text = escapeHtml(text);
-
-  // 4. Markdown links [label](url) -> safe <a> or plain label
-  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => {
-    const safeHref = sanitizeUrl(url.replace(/&amp;/g, "&"));
+  // Enlaces Markdown [texto](url)
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, rawHref: string) => {
+    const decodedHref = rawHref
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+    const safeHref = sanitizeUrl(decodedHref);
     if (!safeHref) {
       return label;
     }
-    return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    return `<a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   });
 
-  // 5. Bold and italic
-  text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+  // Negrita (**texto**) y cursiva (*texto*)
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
-  // 6. Line-by-line block formatting (lists & paragraphs)
-  const lines = text.split(/\r?\n/);
+  return out;
+}
+
+/**
+ * Renderiza Markdown básico a HTML seguro.
+ * Todo el texto de entrada se escapa primero con `escapeHtml`, garantizando
+ * que ninguna etiqueta HTML o script arbitrario del backend sea ejecutada.
+ */
+export function renderSafeMarkdown(markdown: string): string {
+  if (!markdown) return '';
+
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   const htmlParts: string[] = [];
-  let listType: "ul" | "ol" | null = null;
+  let inCodeBlock = false;
+  let codeLines: string[] = [];
+  let inList = false;
 
   const closeList = () => {
-    if (listType) {
-      htmlParts.push(`</${listType}>`);
-      listType = null;
+    if (inList) {
+      htmlParts.push('</ul>');
+      inList = false;
     }
   };
 
   for (const rawLine of lines) {
-    const line = rawLine.trim();
+    const trimmed = rawLine.trim();
 
-    if (!line) {
+    if (trimmed.startsWith('```')) {
+      closeList();
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        codeLines = [];
+      } else {
+        htmlParts.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        inCodeBlock = false;
+        codeLines = [];
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(rawLine);
+      continue;
+    }
+
+    if (!trimmed) {
       closeList();
       continue;
     }
 
-    const codeBlockMatch = line.match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
-    if (codeBlockMatch) {
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (headingMatch) {
       closeList();
-      htmlParts.push(codeBlocks[Number(codeBlockMatch[1])] ?? "");
+      const level = Math.min(headingMatch[1]?.length ?? 3, 3) + 2; // h3..h5 dentro del widget
+      const content = formatInlineMarkdown(escapeHtml(headingMatch[2] ?? ''));
+      htmlParts.push(`<h${level}>${content}</h${level}>`);
       continue;
     }
 
-    const olMatch = line.match(/^\d+\.\s+(.*)$/);
-    if (olMatch) {
-      if (listType !== "ol") {
-        closeList();
-        listType = "ol";
-        htmlParts.push("<ol>");
+    const listMatch = /^[-*]\s+(.+)$/.exec(trimmed);
+    if (listMatch) {
+      if (!inList) {
+        htmlParts.push('<ul>');
+        inList = true;
       }
-      htmlParts.push(`<li>${olMatch[1]}</li>`);
-      continue;
-    }
-
-    const ulMatch = line.match(/^[-*]\s+(.*)$/);
-    if (ulMatch) {
-      if (listType !== "ul") {
-        closeList();
-        listType = "ul";
-        htmlParts.push("<ul>");
-      }
-      htmlParts.push(`<li>${ulMatch[1]}</li>`);
+      const content = formatInlineMarkdown(escapeHtml(listMatch[1] ?? ''));
+      htmlParts.push(`<li>${content}</li>`);
       continue;
     }
 
     closeList();
-    htmlParts.push(`<p>${line}</p>`);
+    htmlParts.push(`<p>${formatInlineMarkdown(escapeHtml(rawLine))}</p>`);
   }
 
+  if (inCodeBlock) {
+    htmlParts.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+  }
   closeList();
 
-  let result = htmlParts.join("");
-  result = result.replace(/\u0000CODEBLOCK_(\d+)\u0000/g, (_m, i: string) => codeBlocks[Number(i)] ?? "");
-  result = result.replace(/\u0000INLINECODE_(\d+)\u0000/g, (_m, i: string) => inlineCodes[Number(i)] ?? "");
-
-  return result;
+  return htmlParts.join('');
 }

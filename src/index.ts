@@ -1,15 +1,21 @@
-export { CeiiAiClient, CeiiApiError, DEFAULT_TIMEOUT_MS } from "./client.js";
-export type { AskOptions, CeiiAiClientOptions, ClientErrorCode } from "./client.js";
-export { escapeHtml, renderSafeMarkdown, sanitizeSourcePath, sanitizeUrl } from "./sanitize.js";
+export { CeiiAiClient, CeiiAiClientError, createCeiiAiClient } from './client';
+export { escapeHtml, renderSafeMarkdown, sanitizeUrl } from './sanitize';
+export { CeiiAiWidget, registerCeiiAiWidget } from './widget';
 export type {
   ApiErrorCode,
   ApiErrorResponse,
+  AskOptions,
   AskRequest,
   AskResponse,
+  CeiiAiClientConfig,
+  CeiiAiErrorCode,
+  CeiiWidgetConfig,
   ChatMessage,
   ChatRole,
   HealthResponse,
-  SourceRef
-} from "./types.js";
-export { CeiiAiWidget, registerCeiiAiWidget } from "./widget.js";
-export type { WidgetTheme } from "./widget.js";
+  HistoryItem,
+  SourceRef,
+  WidgetMode,
+  WidgetPosition,
+  WidgetTheme,
+} from './types';

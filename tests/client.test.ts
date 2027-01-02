@@ -1,187 +1,146 @@
-import { describe, expect, it, vi } from "vitest";
-import { CeiiAiClient, CeiiApiError } from "../src/client.js";
+import { describe, expect, it, vi } from 'vitest';
+import { CeiiAiClient, CeiiAiClientError } from '../src/client';
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
-
-describe("CeiiAiClient", () => {
-  it("throws MISSING_ENDPOINT when endpoint is empty", async () => {
-    const client = new CeiiAiClient({ endpoint: "  " });
-    await expect(client.ask({ question: "Hola" })).rejects.toMatchObject({
-      name: "CeiiApiError",
-      code: "MISSING_ENDPOINT",
-      retryable: false
+describe('CeiiAiClient', () => {
+  it('throws MISSING_ENDPOINT when endpoint is empty', async () => {
+    const client = new CeiiAiClient({ endpoint: '' });
+    await expect(client.ask({ question: 'Hola' })).rejects.toMatchObject({
+      name: 'CeiiAiClientError',
+      code: 'MISSING_ENDPOINT',
     });
   });
 
-  it("throws INVALID_REQUEST when question is blank", async () => {
-    const client = new CeiiAiClient({ endpoint: "https://api.example.com/ask" });
-    await expect(client.ask({ question: "   " })).rejects.toMatchObject({
-      code: "INVALID_REQUEST",
-      retryable: false
-    });
-  });
-
-  it("sends POST JSON with history and custom headers and returns AskResponse", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
-      jsonResponse({
-        answer: "En Matemática I ves límites y derivadas.",
-        sources: [{ title: "Matemática I", path: "Semestre I/Matemática I.md" }],
-        model: "google/gemini-2.0-flash-001"
-      })
-    );
-
-    const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      headers: { Authorization: "Bearer secret-token" },
-      fetchFn: fetchMock
-    });
-
-    const result = await client.ask({
-      question: "¿Qué veo en Matemática 1?",
-      history: [{ role: "user", content: "Hola" }]
-    });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://api.example.com/ask");
-    expect(init?.method).toBe("POST");
-    expect(init?.headers).toMatchObject({
-      "Content-Type": "application/json",
-      Authorization: "Bearer secret-token"
-    });
-    expect(JSON.parse(String(init?.body))).toEqual({
-      question: "¿Qué veo en Matemática 1?",
-      history: [{ role: "user", content: "Hola" }]
-    });
-    expect(result.answer).toContain("Matemática I");
-    expect(result.sources).toHaveLength(1);
-  });
-
-  it("parses standard ApiErrorResponse on HTTP >= 400", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
-      jsonResponse(
-        {
-          error: {
-            code: "RATE_LIMIT",
-            message: "Demasiadas consultas seguidas. Intenta de nuevo."
-          }
-        },
-        429
+  it('sends POST JSON with question and history and parses response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          answer: 'Matemática 1 cubre límites y derivadas.',
+          sources: [{ title: 'Matemática 1', path: 'pensum/mat1.md' }],
+          model: 'openrouter/free',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
     );
 
     const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      fetchFn: fetchMock
+      endpoint: 'https://api.ceii.test/ask',
+      headers: { 'X-Client': 'web' },
+      fetchImpl: fetchMock,
     });
 
-    await expect(client.ask({ question: "Hola" })).rejects.toMatchObject({
-      code: "RATE_LIMIT",
+    const res = await client.ask({
+      question: '¿Qué contenido veo en Matemática 1?',
+      history: [{ role: 'user', content: 'Hola' }],
+    });
+
+    expect(res).toEqual({
+      answer: 'Matemática 1 cubre límites y derivadas.',
+      sources: [{ title: 'Matemática 1', path: 'pensum/mat1.md' }],
+      model: 'openrouter/free',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.ceii.test/ask');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      'X-Client': 'web',
+    });
+    expect(JSON.parse(String(init.body))).toEqual({
+      question: '¿Qué contenido veo en Matemática 1?',
+      history: [{ role: 'user', content: 'Hola' }],
+    });
+  });
+
+  it('handles HTTP >= 400 errors with backend message', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Rate limit exceeded' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const client = new CeiiAiClient({
+      endpoint: 'https://api.ceii.test/ask',
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.ask({ question: 'Hola' })).rejects.toMatchObject({
+      code: 'HTTP_ERROR',
       status: 429,
-      message: "Demasiadas consultas seguidas. Intenta de nuevo.",
-      retryable: true
+      details: 'Rate limit exceeded',
     });
   });
 
-  it("falls back to readable Spanish message on non-JSON HTTP error", async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response("Bad Gateway", { status: 502 }));
+  it('handles network / CORS errors as NETWORK_ERROR', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    const client = new CeiiAiClient({
+      endpoint: 'https://api.ceii.test/ask',
+      fetchImpl: fetchMock,
+    });
+
+    await expect(client.ask({ question: 'Hola' })).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+  });
+
+  it('aborts request on timeout', async () => {
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted', 'AbortError'));
+          });
+        })
+    );
 
     const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      fetchFn: fetchMock
+      endpoint: 'https://api.ceii.test/ask',
+      timeoutMs: 25,
+      fetchImpl: fetchMock as unknown as typeof fetch,
     });
 
-    await expect(client.ask({ question: "Hola" })).rejects.toMatchObject({
-      code: "INTERNAL_ERROR",
-      status: 502,
-      retryable: true
-    });
-  });
-
-  it("wraps network/CORS TypeError into NETWORK_ERROR", async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
-
-    const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      fetchFn: fetchMock
-    });
-
-    await expect(client.ask({ question: "Hola" })).rejects.toMatchObject({
-      code: "NETWORK_ERROR",
-      retryable: true
+    await expect(client.ask({ question: 'Hola' })).rejects.toMatchObject({
+      code: 'TIMEOUT',
     });
   });
 
-  it("aborts and throws TIMEOUT when timeoutMs expires", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementationOnce((_url, init) => {
-      return new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          reject(new DOMException("Aborted", "AbortError"));
-        });
-      });
-    });
-
-    const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      timeoutMs: 20,
-      fetchFn: fetchMock
-    });
-
-    await expect(client.ask({ question: "Hola" })).rejects.toMatchObject({
-      code: "TIMEOUT",
-      retryable: true
-    });
-  });
-
-  it("aborts and throws ABORTED when external signal aborts", async () => {
+  it('aborts request when external AbortSignal aborts', async () => {
     const controller = new AbortController();
-    const fetchMock = vi.fn<typeof fetch>().mockImplementationOnce((_url, init) => {
-      return new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => {
-          reject(new DOMException("Aborted", "AbortError"));
-        });
-      });
-    });
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        })
+    );
 
     const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      timeoutMs: 5000,
-      fetchFn: fetchMock
+      endpoint: 'https://api.ceii.test/ask',
+      fetchImpl: fetchMock as unknown as typeof fetch,
     });
 
-    const promise = client.ask({ question: "Hola" }, { signal: controller.signal });
+    const promise = client.ask({ question: 'Hola' }, { signal: controller.signal });
     controller.abort();
 
-    try {
-      await promise;
-      expect.fail("Expected CeiiApiError");
-    } catch (err) {
-      expect(err).toBeInstanceOf(CeiiApiError);
-      expect((err as CeiiApiError).code).toBe("ABORTED");
-    }
+    await expect(promise).rejects.toBeInstanceOf(CeiiAiClientError);
+    await expect(promise).rejects.toMatchObject({ code: 'ABORTED' });
   });
 
-  it("derives /health from /ask endpoint", async () => {
+  it('throws INVALID_RESPONSE when answer is missing', async () => {
     const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(jsonResponse({ status: "ok", vault_notes: 515 }));
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
 
     const client = new CeiiAiClient({
-      endpoint: "https://api.example.com/ask",
-      fetchFn: fetchMock
+      endpoint: 'https://api.ceii.test/ask',
+      fetchImpl: fetchMock,
     });
 
-    const health = await client.health();
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.example.com/health");
-    expect(health).toEqual({ status: "ok", vault_notes: 515 });
+    await expect(client.ask({ question: 'Hola' })).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
   });
 });

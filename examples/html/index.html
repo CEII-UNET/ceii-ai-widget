@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ejemplo HTML Plano — ceii-ai-widget</title>
+    <title>Ejemplo HTML Plano - ceii-ai-widget</title>
     <style>
       body {
         font-family: system-ui, sans-serif;
@@ -11,53 +11,28 @@
         margin: 40px auto;
         padding: 0 16px;
         background: #f8fafc;
-        color: #0f172a;
-      }
-      .controls {
-        margin-bottom: 16px;
-        display: flex;
-        gap: 8px;
-        align-items: center;
       }
     </style>
   </head>
   <body>
     <h1>Asistente CEII-UNET (HTML Plano)</h1>
     <p>
-      Ejecuta <code>npm run build</code> primero y abre este archivo mediante un
-      servidor estático (ej. <code>npx serve .</code>).
+      Conecta el componente apuntando el atributo <code>endpoint</code> a la URL de tu
+      minibackend externo.
     </p>
 
-    <div class="controls">
-      <label for="theme-select">Tema:</label>
-      <select id="theme-select">
-        <option value="auto">Automático</option>
-        <option value="light">Claro</option>
-        <option value="dark">Oscuro</option>
-      </select>
-    </div>
-
     <ceii-ai-widget
-      id="assistant"
-      endpoint="http://localhost:8000/ask"
+      endpoint="https://tu-minibackend.ejemplo.com/ask"
       title="Asistente Académico CEII-UNET"
-      placeholder="Ej: ¿Qué contenido veo en Matemática 1?"
+      subtitle="Consulta el Vault y pensum"
+      bubble-label="Asistente IA"
+      placeholder="¿Qué contenido veo en Matemática 1?"
+      accent-color="#0f766e"
       theme="auto"
     ></ceii-ai-widget>
 
     <script type="module">
-      import "../../dist/ceii-ai-widget.js";
-
-      const widget = document.getElementById("assistant");
-      const themeSelect = document.getElementById("theme-select");
-
-      themeSelect.addEventListener("change", (event) => {
-        widget.setAttribute("theme", event.target.value);
-      });
-
-      widget.addEventListener("ceii-response", (event) => {
-        console.info("Respuesta recibida:", event.detail);
-      });
+      import '../../dist/widget.js';
     </script>
   </body>
 </html>

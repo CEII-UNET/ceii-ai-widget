@@ -1,15 +1,26 @@
 {
-  "name": "@ceii-unet/ai-widget",
+  "name": "ceii-ai-widget",
   "version": "0.1.0",
-  "description": "Framework-agnostic AI assistant Web Component and HTTP client for CEII-UNET projects",
+  "description": "Componente Web (<ceii-ai-widget>) y cliente HTTP agnóstico de framework para asistentes de IA de CEII-UNET.",
   "type": "module",
-  "main": "./dist/ceii-ai-widget.js",
-  "module": "./dist/ceii-ai-widget.js",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/ceii-ai-widget.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./widget": {
+      "types": "./dist/widget.d.ts",
+      "import": "./dist/widget.js",
+      "require": "./dist/widget.cjs"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "require": "./dist/client.cjs"
     }
   },
   "files": [
@@ -17,24 +28,25 @@
     "README.md"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "tsup",
+    "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "keywords": [
-    "web-component",
     "ceii",
     "unet",
+    "web-component",
     "ai-widget",
-    "custom-element"
+    "typescript",
+    "framework-agnostic"
   ],
   "license": "MIT",
   "devDependencies": {
-    "jsdom": "^26.1.0",
+    "happy-dom": "^17.4.4",
+    "tsup": "^8.4.0",
     "typescript": "^5.8.2",
-    "vite": "^6.2.0",
-    "vitest": "^3.0.9"
+    "vitest": "^3.1.1"
   }
 }
